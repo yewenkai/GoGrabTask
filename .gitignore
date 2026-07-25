@@ -1,0 +1,11 @@
+.DS_Store
+.env
+*.log
+*.out
+/bin/
+/data/
+/coverage/
+/web/node_modules/
+/web/*.tsbuildinfo
+/web/vite.config.d.ts
+/web/vite.config.js
