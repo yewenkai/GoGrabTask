@@ -8,7 +8,7 @@ import {
   Search,
   UserRound,
 } from 'lucide-react'
-import { api } from '../../api'
+import { api, apiErrorMessage } from '../../api'
 import { useI18n } from '../../i18n'
 import type { DashboardStats, Task, TaskPage, TaskStatus, User } from '../../types'
 import { TaskDrawer } from './TaskDrawer'
@@ -26,10 +26,12 @@ export function Dashboard({
   user,
   showStats,
   realtimeVersion,
+  maxUploadMB,
 }: {
   user: User
   showStats: boolean
   realtimeVersion: number
+  maxUploadMB: number
 }) {
   const { t, status: statusLabel } = useI18n()
   const [tasks, setTasks] = useState<Task[]>([])
@@ -47,6 +49,7 @@ export function Dashboard({
   const [editing, setEditing] = useState<Task | undefined>()
   const [showForm, setShowForm] = useState(false)
   const [toast, setToast] = useState('')
+  const [loadError, setLoadError] = useState('')
   const pageSize = 20
   const canCreate = user.role === 'super' || user.role === 'admin' || user.role === 'reviewer'
 
@@ -57,6 +60,7 @@ export function Dashboard({
 
   const load = useCallback(async () => {
     setLoading(true)
+    setLoadError('')
     const query = new URLSearchParams({
       page: String(page),
       page_size: String(pageSize),
@@ -76,10 +80,12 @@ export function Dashboard({
       setStats(statsResult)
       setWeeks(weeksResult.items)
       setSelected((current) => current ? pageResult.items.find((item) => item.id === current.id) ?? current : null)
+    } catch (error) {
+      setLoadError(apiErrorMessage(error, t))
     } finally {
       setLoading(false)
     }
-  }, [page, debouncedSearch, status, week, scope])
+  }, [page, debouncedSearch, status, week, scope, t])
 
   useEffect(() => {
     void load()
@@ -101,7 +107,7 @@ export function Dashboard({
       setSelected((current) => current?.id === result.task.id ? result.task : current)
       await load()
     } catch (error) {
-      showToast(error instanceof Error ? error.message : t('toast.error'))
+      showToast(apiErrorMessage(error, t))
     }
   }
 
@@ -176,7 +182,14 @@ export function Dashboard({
             {weeks.map((value) => <option value={value} key={value}>{value}</option>)}
           </select>
         </div>
-        {loading && tasks.length === 0 ? (
+        {loadError && tasks.length === 0 ? (
+          <div className="workspace-error" role="alert">
+            <span>{loadError}</span>
+            <button className="button button--secondary button--small" type="button" onClick={() => void load()}>
+              {t('common.retry')}
+            </button>
+          </div>
+        ) : loading && tasks.length === 0 ? (
           <div className="workspace-loading">{t('common.loading')}</div>
         ) : (
           <TaskTable
@@ -196,6 +209,7 @@ export function Dashboard({
         <TaskDrawer
           task={selected}
           user={user}
+          maxUploadMB={maxUploadMB}
           onClose={() => setSelected(null)}
           onEdit={(task) => { setEditing(task); setShowForm(true) }}
           onChanged={(task, message) => {

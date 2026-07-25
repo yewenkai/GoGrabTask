@@ -1,0 +1,31 @@
+[Unit]
+Description=GoGrabTask task claiming system
+Documentation=https://github.com/gograbtask/gograbtask
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=gograbtask
+Group=gograbtask
+WorkingDirectory=/var/lib/gograbtask
+EnvironmentFile=/etc/gograbtask/gograbtask.env
+ExecStart=/usr/local/bin/gograbtask
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=20s
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/lib/gograbtask
+
+[Install]
+WantedBy=multi-user.target

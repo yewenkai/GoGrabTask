@@ -178,4 +178,5 @@ var (
 	ErrInvalidTransition = errors.New("invalid task transition")
 	ErrInvalidInput      = errors.New("invalid input")
 	ErrUnauthorized      = errors.New("unauthorized")
+	ErrPasswordChange    = errors.New("password change required")
 )

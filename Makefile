@@ -1,8 +1,7 @@
-.PHONY: build test lint dev web up down logs smoke
+.PHONY: build test lint check dev dev-infra web up down logs smoke
 
 build:
-	cd web && npm ci && npm run build
-	go build -o bin/gograbtask ./cmd/server
+	./scripts/build-source.sh
 
 test:
 	go test ./...
@@ -12,8 +11,17 @@ lint:
 	go vet ./...
 	cd web && npm run lint
 
+check:
+	go test -race ./...
+	go vet ./...
+	cd web && npm ci && npm run lint && npm run build
+	sh -n scripts/build-source.sh scripts/smoke.sh
+
 dev:
 	go run ./cmd/server
+
+dev-infra:
+	docker compose -f compose.yaml -f compose.dev.yaml up -d postgres redis
 
 web:
 	cd web && npm run dev

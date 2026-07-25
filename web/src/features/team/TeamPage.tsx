@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { KeyRound, Plus, UserRoundCheck, X } from 'lucide-react'
-import { api } from '../../api'
+import { api, apiErrorMessage } from '../../api'
 import { useI18n } from '../../i18n'
 import type { Role, User } from '../../types'
 
@@ -13,18 +13,18 @@ export function TeamPage({ user }: { user: User }) {
   const [message, setMessage] = useState('')
   const canManage = user.role === 'super' || user.role === 'admin'
 
-  async function load() {
+  const load = useCallback(async () => {
     try {
       const result = await api<{ items: User[] }>('/users')
       setUsers(result.items)
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t('toast.error'))
+      setMessage(apiErrorMessage(error, t))
     }
-  }
+  }, [t])
 
   useEffect(() => {
     void load()
-  }, [])
+  }, [load])
 
   async function resetPassword(id: string) {
     try {
@@ -34,7 +34,7 @@ export function TeamPage({ user }: { user: User }) {
       })
       setMessage(t('team.tempPassword', { password: result.temporary_password }))
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t('toast.error'))
+      setMessage(apiErrorMessage(error, t))
     }
   }
 
@@ -52,7 +52,7 @@ export function TeamPage({ user }: { user: User }) {
       })
       await load()
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t('toast.error'))
+      setMessage(apiErrorMessage(error, t))
     }
   }
 
@@ -138,7 +138,7 @@ function UserForm({
       })
       onSaved()
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : t('toast.error'))
+      setError(apiErrorMessage(requestError, t))
     }
   }
 

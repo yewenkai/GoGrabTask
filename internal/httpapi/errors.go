@@ -25,6 +25,8 @@ func writeError(c *gin.Context, err error) {
 		status, code, message = http.StatusUnauthorized, "unauthorized", "Authentication is required or the credentials are invalid."
 	case errors.Is(err, domain.ErrForbidden):
 		status, code, message = http.StatusForbidden, "forbidden", "You do not have permission to perform this action."
+	case errors.Is(err, domain.ErrPasswordChange):
+		status, code, message = http.StatusForbidden, "password_change_required", "Change the temporary password before continuing."
 	case errors.Is(err, domain.ErrNotFound):
 		status, code, message = http.StatusNotFound, "not_found", "The requested resource was not found."
 	case errors.Is(err, domain.ErrConflict):

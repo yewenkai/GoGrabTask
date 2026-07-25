@@ -27,12 +27,14 @@ export function AppShell({
   view,
   setView,
   onLogout,
+  navigationLocked = false,
   children,
 }: {
   user: User
   view: View
   setView: (view: View) => void
   onLogout: () => void
+  navigationLocked?: boolean
   children: ReactNode
 }) {
   const { t, role } = useI18n()
@@ -52,6 +54,7 @@ export function AppShell({
               key={id}
               className={view === id ? 'is-active' : ''}
               onClick={() => setView(id)}
+              disabled={navigationLocked && id !== 'settings'}
               type="button"
             >
               <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
@@ -93,6 +96,7 @@ export function AppShell({
             type="button"
             className={view === id ? 'is-active' : ''}
             onClick={() => setView(id)}
+            disabled={navigationLocked}
           >
             <Icon size={23} strokeWidth={1.8} aria-hidden="true" />
             <span>{t(label)}</span>

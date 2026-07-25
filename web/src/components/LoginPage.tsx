@@ -1,15 +1,21 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, CheckCircle2, GitBranch, ShieldCheck } from 'lucide-react'
-import { APIError, api } from '../api'
+import { api, apiErrorMessage } from '../api'
 import { useI18n } from '../i18n'
 import type { User } from '../types'
 import { Brand } from './Brand'
 import { LanguageToggle } from './LanguageToggle'
 
-export function LoginPage({ onLogin }: { onLogin: (user: User) => void }) {
+export function LoginPage({
+  onLogin,
+  showDemo,
+}: {
+  onLogin: (user: User) => void
+  showDemo: boolean
+}) {
   const { t } = useI18n()
-  const [username, setUsername] = useState('admin')
-  const [password, setPassword] = useState('admin123')
+  const [username, setUsername] = useState(showDemo ? 'admin' : '')
+  const [password, setPassword] = useState(showDemo ? 'admin123' : '')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -24,7 +30,7 @@ export function LoginPage({ onLogin }: { onLogin: (user: User) => void }) {
       })
       onLogin(result.user)
     } catch (requestError) {
-      setError(requestError instanceof APIError ? requestError.message : t('toast.error'))
+      setError(apiErrorMessage(requestError, t))
     } finally {
       setSubmitting(false)
     }
@@ -74,7 +80,7 @@ export function LoginPage({ onLogin }: { onLogin: (user: User) => void }) {
             {submitting ? t('common.loading') : t('login.submit')}
             {!submitting && <ArrowRight size={18} aria-hidden="true" />}
           </button>
-          <p className="login-form__demo">{t('login.demo')}</p>
+          {showDemo && <p className="login-form__demo">{t('login.demo')}</p>}
         </form>
       </section>
     </main>

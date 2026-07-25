@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Locale, Role, TaskStatus } from './types'
 
 const en: Record<string, string> = {
@@ -78,7 +78,7 @@ const en: Record<string, string> = {
   'taskForm.deadline': 'Claim deadline',
   'taskForm.create': 'Create task',
   'submission.feedback': 'Describe the completed work',
-  'submission.file': 'Optional material (PDF, DOCX, XLSX, PNG, JPG, ZIP; max 25 MB)',
+  'submission.file': 'Optional material (PDF, DOCX, XLSX, PNG, JPG, ZIP; max {count} MB)',
   'preferences.title': 'Task preferences',
   'preferences.subtitle': 'Rank the work you would most like to claim. Each person receives at most one task per assignment run.',
   'preferences.help': 'Choose up to {count} tasks. Click again to remove a choice.',
@@ -108,6 +108,7 @@ const en: Record<string, string> = {
   'settings.security': 'Change password',
   'settings.currentPassword': 'Current password',
   'settings.newPassword': 'New password',
+  'settings.passwordRequired': 'This account is using a temporary password. Change it before opening the workspace.',
   'settings.about': 'Open-source edition',
   'settings.aboutText': 'Every feature in GoGrabTask is available under the MIT License. There are no paid or closed-source feature tiers.',
   'public.readOnly': 'Read-only task board',
@@ -123,10 +124,22 @@ const en: Record<string, string> = {
   'toast.updated': 'Task updated.',
   'toast.error': 'Something went wrong. Please try again.',
   'common.loading': 'Loading…',
+  'common.retry': 'Try again',
   'common.unassigned': 'Unassigned',
   'common.language': 'English',
   'common.signOut': 'Sign out',
   'common.currentTeam': 'Current team',
+  'error.unauthorized': 'The username, password, or session is invalid.',
+  'error.forbidden': 'You do not have permission to perform this action.',
+  'error.password_change_required': 'Change the temporary password before continuing.',
+  'error.not_found': 'The requested item no longer exists.',
+  'error.conflict': 'Another user completed this action first. Refresh and try again.',
+  'error.invalid_transition': 'The task state has changed and this action is no longer available.',
+  'error.invalid_input': 'Check the submitted information and try again.',
+  'error.rate_limited': 'Too many attempts. Wait ten minutes and try again.',
+  'error.network': 'The service could not be reached. Check the connection and try again.',
+  'error.serviceUnavailable': 'GoGrabTask is temporarily unavailable',
+  'error.serviceUnavailableHelp': 'The API, PostgreSQL, or Redis may still be starting. Retry in a moment.',
   'role.super': 'Super administrator',
   'role.admin': 'Department administrator',
   'role.reviewer': 'Reviewer',
@@ -225,7 +238,7 @@ const zh: Record<string, string> = {
   'taskForm.deadline': '抢单截止时间',
   'taskForm.create': '创建任务',
   'submission.feedback': '说明已经完成的工作',
-  'submission.file': '可选成果材料（PDF、DOCX、XLSX、PNG、JPG、ZIP；最大 25 MB）',
+  'submission.file': '可选成果材料（PDF、DOCX、XLSX、PNG、JPG、ZIP；最大 {count} MB）',
   'preferences.title': '任务志愿',
   'preferences.subtitle': '按意愿顺序选择想领取的任务。每轮公平分配中，每人最多获得一个任务。',
   'preferences.help': '最多选择 {count} 个任务，再次点击可取消。',
@@ -255,6 +268,7 @@ const zh: Record<string, string> = {
   'settings.security': '修改密码',
   'settings.currentPassword': '当前密码',
   'settings.newPassword': '新密码',
+  'settings.passwordRequired': '当前账号正在使用临时密码，请先修改密码再进入工作区。',
   'settings.about': '全功能开源版本',
   'settings.aboutText': 'GoGrabTask 的全部功能都以 MIT 协议开放，不设置付费版或闭源功能层级。',
   'public.readOnly': '只读任务看板',
@@ -270,10 +284,22 @@ const zh: Record<string, string> = {
   'toast.updated': '任务已更新。',
   'toast.error': '操作失败，请稍后重试。',
   'common.loading': '加载中…',
+  'common.retry': '重试',
   'common.unassigned': '暂未领取',
   'common.language': '中文',
   'common.signOut': '退出登录',
   'common.currentTeam': '当前团队',
+  'error.unauthorized': '用户名、密码或登录会话无效。',
+  'error.forbidden': '你没有执行此操作的权限。',
+  'error.password_change_required': '请先修改临时密码再继续。',
+  'error.not_found': '请求的内容已不存在。',
+  'error.conflict': '其他用户已经先完成该操作，请刷新后重试。',
+  'error.invalid_transition': '任务状态已经变化，当前操作不再可用。',
+  'error.invalid_input': '请检查填写内容后重试。',
+  'error.rate_limited': '尝试次数过多，请十分钟后再试。',
+  'error.network': '无法连接服务，请检查网络后重试。',
+  'error.serviceUnavailable': 'GoGrabTask 暂时不可用',
+  'error.serviceUnavailableHelp': 'API、PostgreSQL 或 Redis 可能仍在启动，请稍后重试。',
   'role.super': '超级管理员',
   'role.admin': '部门管理员',
   'role.reviewer': '审核人',
@@ -336,13 +362,15 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     if (stored === 'en' || stored === 'zh-CN') return stored
     return navigator.language.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en'
   })
+  useEffect(() => {
+    document.documentElement.lang = locale
+  }, [locale])
   const value = useMemo<I18nValue>(() => {
     const dictionary = locale === 'zh-CN' ? zh : en
     return {
       locale,
       setLocale: (next) => {
         localStorage.setItem('gograbtask.locale', next)
-        document.documentElement.lang = next
         setLocaleState(next)
       },
       t: (key, variables = {}) => {

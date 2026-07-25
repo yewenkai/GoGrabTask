@@ -1,14 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ExternalLink, Globe2, KeyRound, Languages, Scale } from 'lucide-react'
-import { api } from '../../api'
+import { api, apiErrorMessage } from '../../api'
 import { useI18n } from '../../i18n'
-import type { PublicSettings, User } from '../../types'
+import type { AppMeta, PublicSettings, User } from '../../types'
 
 export function SettingsPage({
   user,
+  meta,
   onUserChanged,
 }: {
   user: User
+  meta: AppMeta
   onUserChanged: (user: User) => void
 }) {
   const { t, locale, setLocale } = useI18n()
@@ -21,11 +23,13 @@ export function SettingsPage({
   const [message, setMessage] = useState('')
 
   useEffect(() => {
-    void api<PublicSettings>('/public/settings').then((result) => {
-      setSettings(result)
-      setPublicOpen(result.enabled)
-    })
-  }, [])
+    void api<PublicSettings>('/public/settings')
+      .then((result) => {
+        setSettings(result)
+        setPublicOpen(result.enabled)
+      })
+      .catch((error) => setMessage(apiErrorMessage(error, t)))
+  }, [t])
 
   async function savePublic(event: FormEvent) {
     event.preventDefault()
@@ -43,7 +47,7 @@ export function SettingsPage({
       setClearPassword(false)
       setMessage(t('toast.saved'))
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t('toast.error'))
+      setMessage(apiErrorMessage(error, t))
     }
   }
 
@@ -60,7 +64,7 @@ export function SettingsPage({
       setNewPassword('')
       setMessage(t('toast.saved'))
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t('toast.error'))
+      setMessage(apiErrorMessage(error, t))
     }
   }
 
@@ -69,6 +73,11 @@ export function SettingsPage({
       <header className="page-heading">
         <div><h1>{t('settings.title')}</h1><p>{user.display_name} · {user.department}</p></div>
       </header>
+      {user.must_change_password && (
+        <p className="inline-message inline-message--warning" role="alert">
+          {t('settings.passwordRequired')}
+        </p>
+      )}
       {message && <p className="inline-message" role="status">{message}</p>}
       <div className="settings-sections">
         <section className="settings-section">
@@ -126,7 +135,11 @@ export function SettingsPage({
         <section className="settings-section settings-section--about">
           <div className="settings-section__intro">
             <Scale size={22} />
-            <div><h2>{t('settings.about')}</h2><p>{t('settings.aboutText')}</p></div>
+            <div>
+              <h2>{t('settings.about')}</h2>
+              <p>{t('settings.aboutText')}</p>
+              <small className="build-version">{meta.version} · {meta.commit}</small>
+            </div>
           </div>
           <a className="button button--secondary button--small" href="https://opensource.org/license/mit" target="_blank" rel="noreferrer">
             MIT License <ExternalLink size={14} />

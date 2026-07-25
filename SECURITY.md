@@ -23,3 +23,7 @@ exposing GoGrabTask to a network:
 3. Replace the PostgreSQL password, JWT secret, and bootstrap password.
 4. Set `COOKIE_SECURE=true` and configure the exact HTTPS origin.
 5. Put the app behind a TLS-terminating reverse proxy.
+6. Keep `SEED_DEMO_DATA=false` and do not trust unrestricted proxy ranges.
+
+The production configuration validator refuses known development secrets,
+plain-HTTP origins, invalid booleans, insecure cookies, and demo data.

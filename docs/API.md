@@ -29,6 +29,14 @@ Errors use one shape:
 
 ## Authenticated endpoints
 
+Users created with an initial password, or reset to a temporary password, may
+only call `/auth/me`, `/auth/logout`, and `/auth/change-password` until the
+password is changed. Other endpoints return `password_change_required`.
+
+Browser requests authenticated by Cookie are protected with `SameSite=Lax`,
+exact origin checks for unsafe methods, and the configured CORS allowlist.
+Non-browser clients should prefer `Authorization: Bearer <token>`.
+
 ### Session and users
 
 | Method | Path | Purpose |
@@ -84,6 +92,9 @@ List query parameters:
 | `GET` | `/ws` | Authenticated realtime WebSocket |
 
 ## Examples
+
+`GET /api/v1/meta` also reports the build version, commit, UTC build time,
+whether demo data is enabled, and the configured upload limit.
 
 Login:
 

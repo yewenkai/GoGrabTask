@@ -112,12 +112,16 @@ For controlled deployments, copy `.env.example` to `.env`.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `APP_ENV` | `development` | Enables strict secret validation when set to `production` |
+| `BIND_ADDRESS` / `PORT` | `0.0.0.0` / `8080` | Native-binary listen address and port |
 | `APP_PORT` | `8080` | Host port exposed by Compose |
 | `POSTGRES_*` | local evaluation values | Database name and credentials |
+| `DATABASE_URL` | local PostgreSQL | Explicit pgx connection string, especially for source or managed-database deployments |
+| `DB_MAX_CONNS` / `DB_MIN_CONNS` | `20` / `2` | Per-process PostgreSQL connection pool bounds |
 | `JWT_SECRET` | development-only value | HMAC session-signing secret; 32+ characters in production |
 | `SESSION_TTL` | `24h` | Login session lifetime |
 | `COOKIE_SECURE` | `false` | Set to `true` behind HTTPS |
 | `ALLOWED_ORIGINS` | `http://localhost:8080` | Exact comma-separated browser origins |
+| `TRUSTED_PROXIES` | empty | Exact proxy IP addresses or CIDR ranges allowed to supply client-IP headers |
 | `BOOTSTRAP_ADMIN_*` | `admin` / `admin123` | First administrator, created only when the user table is empty |
 | `SEED_DEMO_DATA` | `true` in Compose | Adds example users and tasks to an empty database |
 | `MAX_UPLOAD_MB` | `25` | Submission file limit |
@@ -134,17 +138,32 @@ See [.env.example](.env.example) for the complete production template.
 4. Set `COOKIE_SECURE=true`.
 5. Put port 8080 behind a TLS-terminating reverse proxy such as Caddy, Traefik,
    or Nginx.
-6. Back up the three named volumes: PostgreSQL, Redis, and application data.
+6. Back up PostgreSQL and the application upload volume. Redis loss only
+   invalidates sessions and transient realtime/rate-limit state.
 
 The app intentionally does not ship private certificates or assume a specific
 domain, server, cloud, or company database.
+
+## Build and deploy from source
+
+GoGrabTask can also run as a native binary. The source build compiles the React
+UI, embeds it in the Go executable, and does not require Node.js on the runtime
+server.
+
+See [Source deployment](docs/SOURCE_DEPLOYMENT.md) for:
+
+- local source execution;
+- a hardened systemd service;
+- Caddy and Nginx WebSocket proxy examples;
+- production environment variables;
+- database migrations, upgrades, backups, recovery, and multi-instance limits.
 
 ## Local development
 
 Start the infrastructure:
 
 ```bash
-docker compose up -d postgres redis
+docker compose -f compose.yaml -f compose.dev.yaml up -d postgres redis
 ```
 
 Run the API and UI in separate terminals:
@@ -155,7 +174,7 @@ go run ./cmd/server
 
 ```bash
 cd web
-npm install
+npm ci
 npm run dev
 ```
 
@@ -194,6 +213,8 @@ internal/service/       permissions and workflow orchestration
 internal/store/         PostgreSQL queries and migrations
 web/                    bilingual React + TypeScript application
 scripts/                operational checks
+deploy/                 systemd and reverse-proxy examples
+compose.dev.yaml        localhost-only development database ports
 ```
 
 ## Open-source origin and privacy
@@ -206,9 +227,10 @@ as well as the current working tree.
 
 ## Contributing and security
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before sending a pull request. Report
-security issues through the private process described in
-[SECURITY.md](SECURITY.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before sending a pull request. See
+[CHANGELOG.md](CHANGELOG.md) for release notes. Report security issues through
+the private process described in [SECURITY.md](SECURITY.md).
 
 ## License
 

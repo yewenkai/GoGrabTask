@@ -60,7 +60,16 @@ func NewRouter(
 	}
 
 	router := gin.New()
-	router.Use(gin.Recovery(), requestMiddleware(logger), corsMiddleware(cfg.AllowedOrigins))
+	if err := router.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		logger.Error("trusted proxy configuration rejected", "error", err)
+		_ = router.SetTrustedProxies(nil)
+	}
+	router.Use(
+		gin.Recovery(),
+		requestMiddleware(logger, cfg.Environment == "production", cfg.AllowedOrigins),
+		corsMiddleware(cfg.AllowedOrigins),
+		csrfMiddleware(cfg.AllowedOrigins),
+	)
 	router.GET("/healthz", api.health)
 	router.GET("/readyz", api.ready)
 
@@ -75,36 +84,38 @@ func NewRouter(
 	protected.GET("/auth/me", api.me)
 	protected.POST("/auth/logout", api.logout)
 	protected.POST("/auth/change-password", api.changePassword)
-	protected.GET("/ws", api.websocket)
 
-	protected.GET("/dashboard/stats", api.dashboardStats)
-	protected.GET("/weeks", api.listWeeks)
-	protected.GET("/tasks", api.listTasks)
-	protected.POST("/tasks", api.createTask)
-	protected.GET("/tasks/export", api.exportTasks)
-	protected.GET("/tasks/:id", api.getTask)
-	protected.PATCH("/tasks/:id", api.updateTask)
-	protected.DELETE("/tasks/:id", api.deleteTask)
-	protected.GET("/tasks/:id/events", api.taskEvents)
-	protected.POST("/tasks/:id/review", api.reviewTask)
-	protected.POST("/tasks/:id/window", api.setTaskWindow)
-	protected.POST("/tasks/:id/claim", api.claimTask)
-	protected.POST("/tasks/:id/return", api.returnTask)
-	protected.POST("/tasks/:id/transfer", api.transferTask)
-	protected.POST("/tasks/:id/submission", api.submitTask)
-	protected.POST("/tasks/:id/submission-review", api.reviewSubmission)
-	protected.GET("/tasks/:id/material", api.downloadMaterial)
-	protected.POST("/task-windows/batch", api.batchTaskWindow)
+	workspace := protected.Group("")
+	workspace.Use(requirePasswordChanged())
+	workspace.GET("/ws", api.websocket)
+	workspace.GET("/dashboard/stats", api.dashboardStats)
+	workspace.GET("/weeks", api.listWeeks)
+	workspace.GET("/tasks", api.listTasks)
+	workspace.POST("/tasks", api.createTask)
+	workspace.GET("/tasks/export", api.exportTasks)
+	workspace.GET("/tasks/:id", api.getTask)
+	workspace.PATCH("/tasks/:id", api.updateTask)
+	workspace.DELETE("/tasks/:id", api.deleteTask)
+	workspace.GET("/tasks/:id/events", api.taskEvents)
+	workspace.POST("/tasks/:id/review", api.reviewTask)
+	workspace.POST("/tasks/:id/window", api.setTaskWindow)
+	workspace.POST("/tasks/:id/claim", api.claimTask)
+	workspace.POST("/tasks/:id/return", api.returnTask)
+	workspace.POST("/tasks/:id/transfer", api.transferTask)
+	workspace.POST("/tasks/:id/submission", api.submitTask)
+	workspace.POST("/tasks/:id/submission-review", api.reviewSubmission)
+	workspace.GET("/tasks/:id/material", api.downloadMaterial)
+	workspace.POST("/task-windows/batch", api.batchTaskWindow)
 
-	protected.GET("/users", api.listUsers)
-	protected.POST("/users", api.createUser)
-	protected.PATCH("/users/:id", api.updateUser)
-	protected.POST("/users/:id/reset-password", api.resetPassword)
+	workspace.GET("/users", api.listUsers)
+	workspace.POST("/users", api.createUser)
+	workspace.PATCH("/users/:id", api.updateUser)
+	workspace.POST("/users/:id/reset-password", api.resetPassword)
 
-	protected.GET("/preferences", api.listPreferences)
-	protected.PUT("/preferences/me", api.setMyPreferences)
-	protected.POST("/preferences/assign", api.assignPreferences)
-	protected.PUT("/settings/public", api.updatePublicSettings)
+	workspace.GET("/preferences", api.listPreferences)
+	workspace.PUT("/preferences/me", api.setMyPreferences)
+	workspace.POST("/preferences/assign", api.assignPreferences)
+	workspace.PUT("/settings/public", api.updatePublicSettings)
 
 	fileServer := http.FileServer(http.FS(assets))
 	router.NoRoute(func(c *gin.Context) {
@@ -118,6 +129,11 @@ func NewRouter(
 		}
 		if _, err := fs.Stat(assets, requestPath); err != nil {
 			c.Request.URL.Path = "/"
+			c.Header("Cache-Control", "no-cache")
+		} else if strings.HasPrefix(requestPath, "assets/") {
+			c.Header("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			c.Header("Cache-Control", "no-cache")
 		}
 		fileServer.ServeHTTP(c.Writer, c.Request)
 	})

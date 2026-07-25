@@ -106,12 +106,16 @@ Redis 两个基础服务。
 | 环境变量 | 默认值 | 用途 |
 | --- | --- | --- |
 | `APP_ENV` | `development` | 设为 `production` 后强制校验密钥强度 |
+| `BIND_ADDRESS` / `PORT` | `0.0.0.0` / `8080` | 原生二进制监听地址和端口 |
 | `APP_PORT` | `8080` | Compose 暴露到主机的端口 |
 | `POSTGRES_*` | 本地体验值 | 数据库名称和账号密码 |
+| `DATABASE_URL` | 本机 PostgreSQL | 源码部署或托管数据库使用的 pgx 连接串 |
+| `DB_MAX_CONNS` / `DB_MIN_CONNS` | `20` / `2` | 单个进程的 PostgreSQL 连接池上下限 |
 | `JWT_SECRET` | 仅开发可用 | 会话签名密钥，生产环境至少 32 个字符 |
 | `SESSION_TTL` | `24h` | 登录会话有效期 |
 | `COOKIE_SECURE` | `false` | HTTPS 环境必须设为 `true` |
 | `ALLOWED_ORIGINS` | `http://localhost:8080` | 允许的浏览器精确来源，可用逗号分隔 |
+| `TRUSTED_PROXIES` | 空 | 可以提供客户端 IP 请求头的精确代理 IP 或 CIDR |
 | `BOOTSTRAP_ADMIN_*` | `admin` / `admin123` | 用户表为空时创建的首个管理员 |
 | `SEED_DEMO_DATA` | Compose 中为 `true` | 空数据库是否创建演示账号和任务 |
 | `MAX_UPLOAD_MB` | `25` | 单个成果材料大小限制 |
@@ -127,16 +131,30 @@ Redis 两个基础服务。
    HTTPS 来源。
 4. 设置 `COOKIE_SECURE=true`。
 5. 使用 Caddy、Traefik 或 Nginx 等反向代理为 8080 端口终止 TLS。
-6. 备份 PostgreSQL、Redis 和应用数据三个命名卷。
+6. 备份 PostgreSQL 和应用上传卷。Redis 丢失只会让登录会话、实时分发和限流状态
+   失效。
 
 项目不会携带私有证书，也不会假设固定域名、服务器、云平台或公司数据库。
+
+## 从源码构建和部署
+
+GoGrabTask 也可以直接部署为原生二进制文件。源码构建会先编译 React 界面，再把
+静态资源嵌入 Go 可执行文件，因此运行服务器不需要安装 Node.js。
+
+完整步骤见[源码部署说明](docs/SOURCE_DEPLOYMENT.zh-CN.md)，内容包括：
+
+- 本地源码运行；
+- 安全加固后的 systemd 服务；
+- Caddy 与 Nginx WebSocket 反向代理示例；
+- 生产环境变量；
+- 数据库迁移、升级、备份、恢复和多实例部署边界。
 
 ## 本地开发
 
 先启动基础服务：
 
 ```bash
-docker compose up -d postgres redis
+docker compose -f compose.yaml -f compose.dev.yaml up -d postgres redis
 ```
 
 分别启动后端和前端：
@@ -147,7 +165,7 @@ go run ./cmd/server
 
 ```bash
 cd web
-npm install
+npm ci
 npm run dev
 ```
 
@@ -185,6 +203,8 @@ internal/service/       权限和流程编排
 internal/store/         PostgreSQL 查询与迁移
 web/                    中英文 React + TypeScript 界面
 scripts/                运维检查脚本
+deploy/                 systemd 与反向代理示例
+compose.dev.yaml        仅绑定本机端口的开发数据库配置
 ```
 
 ## 开源来源和隐私边界
@@ -195,8 +215,10 @@ Fork 前仍建议同时对当前文件和 Git 历史执行密钥扫描。
 
 ## 贡献与安全
 
-提交 Pull Request 前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。安全问题请按
-[SECURITY.md](SECURITY.md) 中的私下渠道反馈。
+提交 Pull Request 前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 和
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)，版本变化见
+[CHANGELOG.md](CHANGELOG.md)。安全问题请按 [SECURITY.md](SECURITY.md)
+中的私下渠道反馈。
 
 ## 开源协议
 

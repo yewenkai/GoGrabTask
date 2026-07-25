@@ -3,7 +3,9 @@
 .idea
 .vscode
 .env
+.env.*
 data
 docs/design
 web/node_modules
+bin
 *.log

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
 	"github.com/gograbtask/gograbtask/internal/auth"
@@ -432,7 +433,7 @@ func (s *Service) SetPreferences(ctx context.Context, actor domain.User, weekKey
 	}
 	seen := map[string]bool{}
 	for _, id := range taskIDs {
-		if id == "" || seen[id] {
+		if _, err := uuid.Parse(id); err != nil || seen[id] {
 			return domain.ErrInvalidInput
 		}
 		seen[id] = true

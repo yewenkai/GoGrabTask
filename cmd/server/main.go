@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -14,6 +15,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/gograbtask/gograbtask/internal/auth"
+	"github.com/gograbtask/gograbtask/internal/buildinfo"
 	"github.com/gograbtask/gograbtask/internal/config"
 	"github.com/gograbtask/gograbtask/internal/httpapi"
 	"github.com/gograbtask/gograbtask/internal/realtime"
@@ -39,7 +41,7 @@ func run(logger *slog.Logger) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
-	data, err := store.Open(ctx, cfg.DatabaseURL)
+	data, err := store.Open(ctx, cfg.DatabaseURL, cfg.DatabaseMaxConns, cfg.DatabaseMinConns)
 	if err != nil {
 		return err
 	}
@@ -73,7 +75,7 @@ func run(logger *slog.Logger) error {
 		appService, data, sessions, broker, cfg, logger, webassets.Assets(),
 	)
 	server := &http.Server{
-		Addr:              ":" + cfg.Port,
+		Addr:              net.JoinHostPort(cfg.BindAddress, cfg.Port),
 		Handler:           router,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
@@ -83,7 +85,13 @@ func run(logger *slog.Logger) error {
 	}
 	serverErrors := make(chan error, 1)
 	go func() {
-		logger.Info("GoGrabTask is ready", "port", cfg.Port, "environment", cfg.Environment)
+		logger.Info(
+			"GoGrabTask is ready",
+			"address", server.Addr,
+			"environment", cfg.Environment,
+			"version", buildinfo.Version,
+			"commit", buildinfo.Commit,
+		)
 		serverErrors <- server.ListenAndServe()
 	}()
 

@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { LockKeyhole, Search } from 'lucide-react'
-import { api } from '../../api'
+import { api, apiErrorMessage } from '../../api'
 import { Brand } from '../../components/Brand'
 import { LanguageToggle } from '../../components/LanguageToggle'
 import { useI18n } from '../../i18n'
@@ -16,14 +16,7 @@ export function PublicBoard() {
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    void api<PublicSettings>('/public/settings').then((result) => {
-      setSettings(result)
-      if (result.enabled) void load('', '')
-    })
-  }, [])
-
-  async function load(publicPassword: string, query: string) {
+  const load = useCallback(async (publicPassword: string, query: string) => {
     try {
       const result = await api<TaskPage>(`/public/tasks?page_size=50&search=${encodeURIComponent(query)}`, {
         headers: publicPassword ? { 'X-Public-Password': publicPassword } : undefined,
@@ -32,16 +25,42 @@ export function PublicBoard() {
       setAuthorizedPassword(publicPassword)
       setError('')
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : t('toast.error'))
+      setError(apiErrorMessage(requestError, t))
     }
-  }
+  }, [t])
+
+  const loadSettings = useCallback(async () => {
+    setError('')
+    try {
+      const result = await api<PublicSettings>('/public/settings')
+      setSettings(result)
+      if (result.enabled) await load('', '')
+    } catch (requestError) {
+      setError(apiErrorMessage(requestError, t))
+    }
+  }, [load, t])
+
+  useEffect(() => {
+    void loadSettings()
+  }, [loadSettings])
 
   function unlock(event: FormEvent) {
     event.preventDefault()
     void load(password, search)
   }
 
-  if (!settings) return <div className="app-loading">{t('common.loading')}</div>
+  if (!settings) {
+    if (!error) return <div className="app-loading">{t('common.loading')}</div>
+    return (
+      <main className="service-unavailable">
+        <h1>{t('error.serviceUnavailable')}</h1>
+        <p>{error}</p>
+        <button className="button button--primary" type="button" onClick={() => void loadSettings()}>
+          {t('common.retry')}
+        </button>
+      </main>
+    )
+  }
   const needsPassword = !settings.enabled && settings.password_required && !authorizedPassword
   const unavailable = !settings.enabled && !settings.password_required
 

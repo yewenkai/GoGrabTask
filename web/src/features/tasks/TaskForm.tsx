@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { X } from 'lucide-react'
-import { api } from '../../api'
+import { api, apiErrorMessage } from '../../api'
 import { useI18n } from '../../i18n'
 import type { Task } from '../../types'
 
@@ -63,7 +63,7 @@ export function TaskForm({
       })
       onSaved(result.task)
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : t('toast.error'))
+      setError(apiErrorMessage(requestError, t))
     } finally {
       setSubmitting(false)
     }

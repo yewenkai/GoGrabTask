@@ -29,6 +29,13 @@ JSON 接口统一使用 `/api/v1` 前缀。登录成功后会设置 HttpOnly Coo
 
 ## 登录后接口
 
+使用初始密码创建、或被重置为临时密码的用户，只能调用 `/auth/me`、`/auth/logout`
+和 `/auth/change-password`。完成改密前，其他接口会返回
+`password_change_required`。
+
+使用 Cookie 登录的浏览器写请求同时受到 `SameSite=Lax`、精确来源校验和 CORS
+白名单保护；非浏览器客户端建议使用 `Authorization: Bearer <token>`。
+
 ### 会话与用户
 
 | 方法 | 路径 | 用途 |
@@ -84,6 +91,9 @@ JSON 接口统一使用 `/api/v1` 前缀。登录成功后会设置 HttpOnly Coo
 | `GET` | `/ws` | 登录鉴权实时 WebSocket |
 
 ## 请求示例
+
+`GET /api/v1/meta` 还会返回构建版本、提交号、UTC 构建时间、是否启用演示数据和
+当前上传大小限制。
 
 登录：
 

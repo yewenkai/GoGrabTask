@@ -91,3 +91,15 @@ export interface PublicSettings {
   password_required: boolean
   max_preferences: number
 }
+
+export interface AppMeta {
+  name: string
+  version: string
+  commit: string
+  build_time: string
+  license: string
+  open_source: boolean
+  locales: Locale[]
+  demo_mode: boolean
+  max_upload_mb: number
+}

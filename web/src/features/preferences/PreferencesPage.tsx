@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Check, GripVertical, ListOrdered, Sparkles } from 'lucide-react'
-import { api } from '../../api'
+import { api, apiErrorMessage } from '../../api'
 import { useI18n } from '../../i18n'
 import type { Preference, PublicSettings, Task, TaskPage, User } from '../../types'
 import { StatusBadge } from '../tasks/StatusBadge'
@@ -30,8 +30,11 @@ export function PreferencesPage({
       setWeeks(weekResult.items)
       setWeek((current) => current || weekResult.items[0] || '')
       setMaxChoices(settings.max_preferences)
+    }).catch((error) => {
+      setMessage(apiErrorMessage(error, t))
+      setLoading(false)
     })
-  }, [])
+  }, [t])
 
   const load = useCallback(async () => {
     if (!week) {
@@ -53,10 +56,12 @@ export function PreferencesPage({
           .sort((a, b) => a.rank - b.rank)
           .map((item) => item.task_id),
       )
+    } catch (error) {
+      setMessage(apiErrorMessage(error, t))
     } finally {
       setLoading(false)
     }
-  }, [week, user.id])
+  }, [week, user.id, t])
 
   useEffect(() => {
     void load()
@@ -79,7 +84,7 @@ export function PreferencesPage({
       })
       setMessage(t('preferences.saved'))
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t('toast.error'))
+      setMessage(apiErrorMessage(error, t))
     }
   }
 
@@ -92,7 +97,7 @@ export function PreferencesPage({
       setMessage(t('preferences.assigned', { count: result.count }))
       await load()
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t('toast.error'))
+      setMessage(apiErrorMessage(error, t))
     }
   }
 

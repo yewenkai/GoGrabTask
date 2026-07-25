@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -40,6 +42,7 @@ func (a *API) listWeeks(c *gin.Context) {
 func parseTaskFilter(c *gin.Context) domain.TaskFilter {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+	user := currentUser(c)
 	filter := domain.TaskFilter{
 		WeekKey: c.Query("week_key"), Department: c.Query("department"),
 		Search: c.Query("search"), Page: page, PageSize: pageSize,
@@ -49,9 +52,13 @@ func parseTaskFilter(c *gin.Context) domain.TaskFilter {
 	}
 	switch c.Query("scope") {
 	case "mine":
-		filter.AssigneeID = currentUser(c).ID
+		if validID(user.ID) {
+			filter.AssigneeID = user.ID
+		}
 	case "created":
-		filter.CreatedByID = currentUser(c).ID
+		if validID(user.ID) {
+			filter.CreatedByID = user.ID
+		}
 	case "review":
 		filter.Status = domain.StatusWaitingReview
 	}
@@ -117,10 +124,16 @@ func (a *API) deleteTask(c *gin.Context) {
 		writeError(c, domain.ErrNotFound)
 		return
 	}
+	task, err := a.store.GetTask(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
 	if err := a.service.DeleteTask(c.Request.Context(), currentUser(c), c.Param("id")); err != nil {
 		writeError(c, err)
 		return
 	}
+	a.removeMaterial(task.MaterialPath)
 	c.Status(http.StatusNoContent)
 }
 
@@ -138,6 +151,10 @@ func (a *API) taskEvents(c *gin.Context) {
 }
 
 func (a *API) reviewTask(c *gin.Context) {
+	if !validID(c.Param("id")) {
+		writeError(c, domain.ErrNotFound)
+		return
+	}
 	var input struct {
 		Action  string `json:"action"`
 		Comment string `json:"comment"`
@@ -157,6 +174,10 @@ func (a *API) reviewTask(c *gin.Context) {
 }
 
 func (a *API) setTaskWindow(c *gin.Context) {
+	if !validID(c.Param("id")) {
+		writeError(c, domain.ErrNotFound)
+		return
+	}
 	var input struct {
 		Open bool `json:"open"`
 	}
@@ -190,6 +211,10 @@ func (a *API) batchTaskWindow(c *gin.Context) {
 }
 
 func (a *API) claimTask(c *gin.Context) {
+	if !validID(c.Param("id")) {
+		writeError(c, domain.ErrNotFound)
+		return
+	}
 	task, err := a.service.ClaimTask(c.Request.Context(), currentUser(c), c.Param("id"))
 	if err != nil {
 		writeError(c, err)
@@ -199,15 +224,29 @@ func (a *API) claimTask(c *gin.Context) {
 }
 
 func (a *API) returnTask(c *gin.Context) {
+	if !validID(c.Param("id")) {
+		writeError(c, domain.ErrNotFound)
+		return
+	}
+	previous, err := a.store.GetTask(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
 	task, err := a.service.ReturnTask(c.Request.Context(), currentUser(c), c.Param("id"))
 	if err != nil {
 		writeError(c, err)
 		return
 	}
+	a.removeMaterial(previous.MaterialPath)
 	c.JSON(http.StatusOK, gin.H{"task": task})
 }
 
 func (a *API) transferTask(c *gin.Context) {
+	if !validID(c.Param("id")) {
+		writeError(c, domain.ErrNotFound)
+		return
+	}
 	var input struct {
 		AssigneeID string `json:"assignee_id"`
 	}
@@ -226,11 +265,21 @@ func (a *API) transferTask(c *gin.Context) {
 }
 
 func (a *API) submitTask(c *gin.Context) {
+	if !validID(c.Param("id")) {
+		writeError(c, domain.ErrNotFound)
+		return
+	}
+	previous, err := a.store.GetTask(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, a.config.MaxUploadBytes+1024*1024)
 	if err := c.Request.ParseMultipartForm(a.config.MaxUploadBytes); err != nil {
 		validationError(c, "The submission is too large or malformed.")
 		return
 	}
+	defer c.Request.MultipartForm.RemoveAll()
 	feedback := strings.TrimSpace(c.PostForm("feedback"))
 	materialPath, materialName := "", ""
 	file, header, err := c.Request.FormFile("material")
@@ -254,18 +303,27 @@ func (a *API) submitTask(c *gin.Context) {
 			return
 		}
 		materialPath = uuid.NewString() + extension
-		materialName = filepath.Base(header.Filename)
+		materialName = sanitizeMaterialName(header.Filename, extension)
 		targetPath := filepath.Join(a.config.UploadDir, materialPath)
 		target, err := os.OpenFile(targetPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o640)
 		if err != nil {
 			writeError(c, err)
 			return
 		}
-		_, copyErr := io.Copy(target, io.LimitReader(file, a.config.MaxUploadBytes+1))
+		written, copyErr := io.Copy(target, io.LimitReader(file, a.config.MaxUploadBytes+1))
 		closeErr := target.Close()
+		if written > a.config.MaxUploadBytes {
+			_ = os.Remove(targetPath)
+			validationError(c, "The uploaded file exceeds the configured size limit.")
+			return
+		}
 		if copyErr != nil || closeErr != nil {
 			_ = os.Remove(targetPath)
-			writeError(c, fmt.Errorf("save material: %w", copyErr))
+			if copyErr != nil {
+				writeError(c, fmt.Errorf("save material: %w", copyErr))
+			} else {
+				writeError(c, fmt.Errorf("close material: %w", closeErr))
+			}
 			return
 		}
 	}
@@ -279,10 +337,17 @@ func (a *API) submitTask(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
+	if materialPath != "" && previous.MaterialPath != "" && previous.MaterialPath != materialPath {
+		a.removeMaterial(previous.MaterialPath)
+	}
 	c.JSON(http.StatusOK, gin.H{"task": task})
 }
 
 func (a *API) reviewSubmission(c *gin.Context) {
+	if !validID(c.Param("id")) {
+		writeError(c, domain.ErrNotFound)
+		return
+	}
 	var input struct {
 		Action  string `json:"action"`
 		Comment string `json:"comment"`
@@ -302,6 +367,10 @@ func (a *API) reviewSubmission(c *gin.Context) {
 }
 
 func (a *API) downloadMaterial(c *gin.Context) {
+	if !validID(c.Param("id")) {
+		writeError(c, domain.ErrNotFound)
+		return
+	}
 	task, err := a.store.GetTask(c.Request.Context(), c.Param("id"))
 	if err != nil {
 		writeError(c, err)
@@ -385,4 +454,39 @@ func (a *API) listPublicTasks(c *gin.Context) {
 func validID(value string) bool {
 	_, err := uuid.Parse(value)
 	return err == nil
+}
+
+func sanitizeMaterialName(name, extension string) string {
+	name = strings.ReplaceAll(name, "\\", "/")
+	name = filepath.Base(name)
+	name = strings.Map(func(char rune) rune {
+		if unicode.IsControl(char) {
+			return -1
+		}
+		return char
+	}, name)
+	name = strings.TrimSpace(name)
+	if name == "" || name == "." {
+		return "material" + extension
+	}
+	if len(name) > 200 {
+		base := strings.TrimSuffix(name, filepath.Ext(name))
+		maxBaseBytes := 200 - len(extension)
+		for len(base) > maxBaseBytes && utf8.ValidString(base) {
+			_, size := utf8.DecodeLastRuneInString(base)
+			base = base[:len(base)-size]
+		}
+		name = base + extension
+	}
+	return name
+}
+
+func (a *API) removeMaterial(materialPath string) {
+	if materialPath == "" || filepath.Base(materialPath) != materialPath {
+		return
+	}
+	fullPath := filepath.Join(a.config.UploadDir, materialPath)
+	if err := os.Remove(fullPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		a.logger.Warn("remove orphaned material", "error", err, "material_path", materialPath)
+	}
 }

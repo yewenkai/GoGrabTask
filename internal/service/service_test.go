@@ -3,6 +3,9 @@ package service
 import (
 	"testing"
 	"time"
+
+	"github.com/gograbtask/gograbtask/internal/config"
+	"github.com/gograbtask/gograbtask/internal/domain"
 )
 
 func TestValidateTaskInput(t *testing.T) {
@@ -29,5 +32,18 @@ func TestRandomPasswordMeetsPolicy(t *testing.T) {
 	}
 	if len(password) != 14 {
 		t.Fatalf("expected 14 characters, got %d", len(password))
+	}
+}
+
+func TestSetPreferencesRejectsInvalidTaskIDBeforeDatabase(t *testing.T) {
+	appService := &Service{Config: config.Config{MaxPreferences: 3}}
+	err := appService.SetPreferences(
+		t.Context(),
+		domain.User{ID: "0d58594d-f80b-48f6-902d-6d1272d048c6"},
+		"2026W30",
+		[]string{"not-a-uuid"},
+	)
+	if err != domain.ErrInvalidInput {
+		t.Fatalf("expected invalid input, got %v", err)
 	}
 }

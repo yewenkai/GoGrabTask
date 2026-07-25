@@ -1,10 +1,18 @@
 FROM golang:1.25-alpine AS backend
+ARG VERSION=dev
+ARG COMMIT=unknown
+ARG BUILD_DATE=unknown
 WORKDIR /src
 RUN apk add --no-cache ca-certificates
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/gograbtask ./cmd/server
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
+    -ldflags="-s -w \
+    -X github.com/gograbtask/gograbtask/internal/buildinfo.Version=${VERSION} \
+    -X github.com/gograbtask/gograbtask/internal/buildinfo.Commit=${COMMIT} \
+    -X github.com/gograbtask/gograbtask/internal/buildinfo.BuildTime=${BUILD_DATE}" \
+    -o /out/gograbtask ./cmd/server
 
 FROM alpine:3.22
 RUN apk add --no-cache ca-certificates tzdata \

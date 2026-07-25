@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/gograbtask/gograbtask/internal/buildinfo"
 	"github.com/gograbtask/gograbtask/internal/domain"
 )
 
@@ -30,11 +31,15 @@ func (a *API) ready(c *gin.Context) {
 
 func (a *API) meta(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
-		"name":        "GoGrabTask",
-		"version":     "0.1.0",
-		"license":     "MIT",
-		"open_source": true,
-		"locales":     []string{"en", "zh-CN"},
+		"name":          "GoGrabTask",
+		"version":       buildinfo.Version,
+		"commit":        buildinfo.Commit,
+		"build_time":    buildinfo.BuildTime,
+		"license":       "MIT",
+		"open_source":   true,
+		"locales":       []string{"en", "zh-CN"},
+		"demo_mode":     a.config.SeedDemoData,
+		"max_upload_mb": a.config.MaxUploadBytes / (1024 * 1024),
 	})
 }
 
@@ -67,6 +72,11 @@ func (a *API) login(c *gin.Context) {
 		return
 	}
 	_ = a.service.Redis.Del(ctx, rateKey).Err()
+	a.setSessionCookie(c, token, expiresAt)
+	c.JSON(http.StatusOK, gin.H{"user": user, "expires_at": expiresAt})
+}
+
+func (a *API) setSessionCookie(c *gin.Context, token string, expiresAt time.Time) {
 	c.SetSameSite(http.SameSiteLaxMode)
 	c.SetCookie(
 		sessionCookie,
@@ -77,7 +87,6 @@ func (a *API) login(c *gin.Context) {
 		a.config.CookieSecure,
 		true,
 	)
-	c.JSON(http.StatusOK, gin.H{"user": user, "expires_at": expiresAt})
 }
 
 func (a *API) me(c *gin.Context) {
@@ -105,6 +114,20 @@ func (a *API) changePassword(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
+	user, err := a.store.GetUserByID(c.Request.Context(), currentUser(c).ID)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	if err := a.sessions.RevokeUser(c.Request.Context(), user.ID); err != nil {
+		a.logger.Warn("revoke sessions after password change", "error", err, "user_id", user.ID)
+	}
+	token, expiresAt, err := a.sessions.Issue(c.Request.Context(), user)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	a.setSessionCookie(c, token, expiresAt)
 	c.Status(http.StatusNoContent)
 }
 

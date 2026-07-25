@@ -23,12 +23,23 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Go tests
-        run: go test -race ./...
+        run: |
+          go test -race ./...
+          go vet ./...
       - name: Frontend checks
         working-directory: web
         run: |
           npm ci
           npm run lint
           npm run build
+      - name: Verify embedded frontend is committed
+        run: git diff --exit-code -- web/dist
+      - name: Verify source deployment scripts
+        run: sh -n scripts/build-source.sh scripts/smoke.sh
       - name: Build container
-        run: docker build -t gograbtask:ci .
+        run: |
+          docker build \
+            --build-arg VERSION=ci \
+            --build-arg COMMIT="${GITHUB_SHA}" \
+            --build-arg BUILD_DATE="$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
+            -t gograbtask:ci .

@@ -43,6 +43,10 @@ func (a *API) createUser(c *gin.Context) {
 }
 
 func (a *API) updateUser(c *gin.Context) {
+	if !validID(c.Param("id")) {
+		writeError(c, domain.ErrNotFound)
+		return
+	}
 	var input service.UpdateUserInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		validationError(c, "The user update is invalid.")
@@ -57,6 +61,10 @@ func (a *API) updateUser(c *gin.Context) {
 }
 
 func (a *API) resetPassword(c *gin.Context) {
+	if !validID(c.Param("id")) {
+		writeError(c, domain.ErrNotFound)
+		return
+	}
 	password, err := a.service.ResetPassword(c.Request.Context(), currentUser(c), c.Param("id"))
 	if err != nil {
 		writeError(c, err)

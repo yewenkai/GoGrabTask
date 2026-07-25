@@ -11,7 +11,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { api } from '../../api'
+import { api, apiErrorMessage } from '../../api'
 import { useI18n } from '../../i18n'
 import type { Task, TaskEvent, User } from '../../types'
 import { StatusBadge } from './StatusBadge'
@@ -29,12 +29,14 @@ function formatDate(value: string | undefined, locale: string, withTime = false)
 export function TaskDrawer({
   task,
   user,
+  maxUploadMB,
   onClose,
   onChanged,
   onEdit,
 }: {
   task: Task
   user: User
+  maxUploadMB: number
   onClose: () => void
   onChanged: (task: Task, message: string) => void
   onEdit: (task: Task) => void
@@ -76,7 +78,7 @@ export function TaskDrawer({
       })
       onChanged(result.task, t('toast.updated'))
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : t('toast.error'))
+      setError(apiErrorMessage(requestError, t))
     } finally {
       setBusy(false)
     }
@@ -96,7 +98,7 @@ export function TaskDrawer({
       })
       onChanged(result.task, t('toast.updated'))
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : t('toast.error'))
+      setError(apiErrorMessage(requestError, t))
     } finally {
       setBusy(false)
     }
@@ -192,7 +194,7 @@ export function TaskDrawer({
               </label>
               <label className="upload-control">
                 <FileUp size={20} />
-                <span>{file?.name ?? t('submission.file')}</span>
+                <span>{file?.name ?? t('submission.file', { count: maxUploadMB })}</span>
                 <input type="file" accept=".pdf,.docx,.xlsx,.png,.jpg,.jpeg,.zip" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
               </label>
               <button className="button button--primary" disabled={busy || (!feedback.trim() && !file)}>
