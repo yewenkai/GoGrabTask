@@ -1,7 +1,7 @@
 # Contributing to GoGrabTask
 
 Thank you for improving GoGrabTask. The entire product is open source under the
-MIT License; there is no private "Pro" feature backlog.
+Apache License 2.0; there is no private "Pro" feature backlog.
 Participation is governed by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## Development setup

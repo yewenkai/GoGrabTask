@@ -15,7 +15,7 @@ const defaultMeta: AppMeta = {
   version: 'dev',
   commit: 'unknown',
   build_time: 'unknown',
-  license: 'MIT',
+  license: 'Apache-2.0',
   open_source: true,
   locales: ['en', 'zh-CN'],
   demo_mode: false,

@@ -141,8 +141,8 @@ export function SettingsPage({
               <small className="build-version">{meta.version} · {meta.commit}</small>
             </div>
           </div>
-          <a className="button button--secondary button--small" href="https://opensource.org/license/mit" target="_blank" rel="noreferrer">
-            MIT License <ExternalLink size={14} />
+          <a className="button button--secondary button--small" href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noreferrer">
+            Apache License 2.0 <ExternalLink size={14} />
           </a>
         </section>
       </div>

@@ -46,7 +46,7 @@ export function LoginPage({
           <ul>
             <li><CheckCircle2 aria-hidden="true" /> {t('stats.open')} → {t('stats.claimed')}</li>
             <li><GitBranch aria-hidden="true" /> {t('detail.activity')}</li>
-            <li><ShieldCheck aria-hidden="true" /> MIT · 100% open source</li>
+            <li><ShieldCheck aria-hidden="true" /> Apache-2.0 · 100% open source</li>
           </ul>
         </div>
         <p className="login-story__footer">Go · PostgreSQL · Redis · React</p>

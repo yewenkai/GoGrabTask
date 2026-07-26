@@ -5,6 +5,10 @@ All notable changes to GoGrabTask are documented here. The project follows
 
 ## Unreleased
 
+### Changed
+
+- Switched the project license from MIT to Apache License 2.0.
+
 ### Added
 
 - Bilingual task pool, approval, claiming, submission, review, preferences,

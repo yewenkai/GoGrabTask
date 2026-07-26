@@ -35,7 +35,7 @@ func (a *API) meta(c *gin.Context) {
 		"version":       buildinfo.Version,
 		"commit":        buildinfo.Commit,
 		"build_time":    buildinfo.BuildTime,
-		"license":       "MIT",
+		"license":       "Apache-2.0",
 		"open_source":   true,
 		"locales":       []string{"en", "zh-CN"},
 		"demo_mode":     a.config.SeedDemoData,

@@ -8,7 +8,7 @@ GoGrabTask 是一个使用 Go、React、PostgreSQL 和 Redis 构建的可自部�
 它把共享任务池变成一套可追踪的流程：发布任务、审核任务、开启抢单、保证并发下只有
 一人抢单成功、收集成果，最后完成验收。
 
-整个产品使用 MIT 协议开源，不设置付费版、企业版专属能力或闭源功能。
+整个产品使用 Apache License 2.0 开源，不设置付费版、企业版专属能力或闭源功能。
 
 ![GoGrabTask 中文移动端界面](docs/screenshots/mobile-zh.jpg)
 
@@ -222,4 +222,4 @@ Fork 前仍建议同时对当前文件和 Git 历史执行密钥扫描。
 
 ## 开源协议
 
-[MIT](LICENSE) © 2026 Yewenkai。
+[Apache License 2.0](LICENSE) © 2026 Yewenkai。

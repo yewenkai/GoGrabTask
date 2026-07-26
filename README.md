@@ -10,7 +10,7 @@ PostgreSQL, and Redis. It turns a shared task pool into an auditable process:
 publish a task, approve it, open the claim window, let one person claim it
 atomically, collect the result, and review the submission.
 
-The complete product is available under the MIT License. There is no paid,
+The complete product is available under the Apache License 2.0. There is no paid,
 Enterprise-only, or closed-source feature tier.
 
 ![GoGrabTask English dashboard](docs/screenshots/dashboard-en.jpg)
@@ -234,4 +234,4 @@ the private process described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE) © 2026 Yewenkai.
+[Apache License 2.0](LICENSE) © 2026 Yewenkai.
